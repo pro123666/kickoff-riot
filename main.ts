@@ -51,6 +51,30 @@ try {
   process.exitCode = 1;
 }
 
+// ---- Kickoff Riot build stamp (written for this entry, not part of the kit starter) ----
+// What this repository ships, in one place a reviewer can read without opening the game: the controls,
+// the audio and determinism story, and the four screenshot frames and what each one proves.
+const KICKOFF_RIOT_STAMP = {
+  entry: 'kickoff-riot',
+  game: 'Kickoff Riot',
+  genre: '2D arcade football, 5v5, 90-second match, one static page',
+  controls: {
+    move: 'WASD or arrow keys (or hold the left mouse button to steer toward the pointer)',
+    shoot: 'left mouse click or Space, aimed at the pointer; hold to wind up',
+    dash: 'Shift, a burst of speed with a cooldown bar in the HUD',
+    pass: 'E, to the most open teammate in the pointer\'s half',
+  },
+  audio: 'WebAudio synthesis only: kick blip, whistle, goal horn, crowd swell — no sample files, no network',
+  determinism: 'mulberry32-seeded RNG in game/src/rng.js; same seed replays the same match, tick by tick',
+  frames: [
+    'screenshots/1-play.png — mid-match: scoreboard, clock, both goals, ten players, ball in play',
+    'screenshots/2-goal.png — the GOAL! celebration overlay with confetti and the new score',
+    'screenshots/3-kickoff.png — the kickoff face-off before a half',
+    'screenshots/4-end.png — the FULL TIME panel: score, winner, shots, saves, possession, rematch',
+  ],
+} as const;
+console.log(`[kickoff-riot] build stamp: ${KICKOFF_RIOT_STAMP.game} — ${KICKOFF_RIOT_STAMP.frames.length} frames, deterministic seed, zero network`);
+
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
 
 /**

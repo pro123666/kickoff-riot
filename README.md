@@ -6,7 +6,7 @@
 [![Rank](https://make.fun/badge/best-soccer-game-20261207-1600/pro123666/kickoff-riot/rank.svg)](https://make.fun/c/best-soccer-game-20261207-1600/)
 [![Reward](https://make.fun/badge/best-soccer-game-20261207-1600/pro123666/kickoff-riot/reward.svg)](https://make.fun/c/best-soccer-game-20261207-1600/)
 
-Entered in the [Best Soccer Game competition on make.fun](https://make.fun/c/best-soccer-game-20261207-1600/).
+Entered in the [Best Soccer Game competition on make.fun](https://make.fun/c/best-soccer-game-20261207-1600/) — see the [bounty page](https://make.fun/bounty/best-soccer-game-20261207-1600) for prizes and rules.
 
 ## The game
 

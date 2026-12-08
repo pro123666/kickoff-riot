@@ -59,6 +59,23 @@ const KR_AI = (function () {
     return best;
   }
 
+  // Is an opponent sitting on the corridor from `from` to `to`? Used to
+  // avoid shooting through traffic and to prefer a pass when the lane clogs.
+  function laneBlocked(world, from, to, margin) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const len2 = dx * dx + dy * dy || 1;
+    const ps = world.state.players;
+    for (let i = 0; i < ps.length; i++) {
+      const q = ps[i];
+      if (q.team === from.team || q.keeper) continue; // the keeper is meant to block
+      const t = ((q.x - from.x) * dx + (q.y - from.y) * dy) / len2;
+      if (t < 0.1 || t > 0.95) continue;
+      const px = from.x + dx * t, py = from.y + dy * t;
+      if (Math.hypot(q.x - px, q.y - py) < margin + CFG.PLAYER.r) return true;
+    }
+    return false;
+  }
+
   // Decide for AI field player p. Fills ctl (does not clear shoot/dash —
   // caller passes a fresh object each think tick).
   function brain(world, p, ctl) {
@@ -66,6 +83,7 @@ const KR_AI = (function () {
     const b = world.state.ball;
     const dir = CFG.TEAMS[p.team].dir;
     const goal = attackGoal(world, p.team);
+    const CY = CFG.PITCH.y + CFG.PITCH.h / 2;
     ctl.mx = 0; ctl.my = 0; ctl.shoot = false; ctl.dash = false; ctl.pass = false;
     ctl.aimX = goal.x; ctl.aimY = goal.y;
     if (p.stun > 0) return;
@@ -73,17 +91,24 @@ const KR_AI = (function () {
     const carrierIdx = b.owner;
     const carrier = carrierIdx >= 0 ? world.state.players[carrierIdx] : null;
     if (carrier === p) {
-      // On the ball: shoot, pass, or dribble.
+      // On the ball: pick a shot lane, pass, or dribble.
       const dg = dist(p.x, p.y, goal.x, goal.y);
       const press = nearestOpponent(world, p.x, p.y, p.team, 95);
       const jitter = (rng() - 0.5) * CFG.AI.shootSpread;
-      if (dg < 260 || (dg < CFG.AI.shootRange && press.d > 45)) {
+      // Defending keeper picks the open corner: aim away from wherever they
+      // are standing, inside the mouth.
+      const defKeeper = world.state.players[p.team === 0 ? 5 : 0];
+      const openSide = defKeeper && defKeeper.y < CY ? 1 : -1;
+      const blocked = laneBlocked(world, p, goal, 24);
+      const canShoot = (dg < 260 || dg < CFG.AI.shootRange) && !blocked &&
+                       (dg < 260 || press.d > 45);
+      if (canShoot) {
         ctl.shoot = true;
-        ctl.aimY = goal.y + jitter * 0.6;
+        ctl.aimY = CY + openSide * (CFG.GOAL.mouth / 2 - 20) + jitter * 0.4;
         ctl.aimX = goal.x;
         return;
       }
-      if (press.d < 88) {
+      if (press.d < 88 || (blocked && dg < 340)) {
         const mate = mostOpenTeammate(world, p);
         if (mate) {
           ctl.shoot = true; // world treats shoot-with-mate-aim as pass

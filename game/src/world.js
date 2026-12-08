@@ -34,7 +34,7 @@ function krCreateWorld(seed) {
       team: team, num: num, slot: slot, keeper: !!keeper, user: false,
       x: CX, y: CY, vx: 0, vy: 0, fx: CFG.TEAMS[team].dir, fy: 0,
       stun: 0, dashT: 0, dashCd: 0, prevDashT: 0, role: 'anchor', think: 0,
-      diveT: 0, diveX: 0, diveY: 0, diveCd: 0, holdT: 0,
+      diveT: 0, diveX: 0, diveY: 0, diveCd: 0, holdT: 0, reactT: -1,
       homeX: CX, homeY: CY,
     };
   }
@@ -60,6 +60,7 @@ function krCreateWorld(seed) {
       p.vx = 0; p.vy = 0;
       p.fx = CFG.TEAMS[p.team].dir; p.fy = 0;
       p.stun = 0; p.dashT = 0; p.dashCd = 0; p.diveT = 0; p.diveCd = 0; p.holdT = 0;
+      p.reactT = -1;
       p.role = 'anchor';
       p.think = rng() * CFG.AI.think;
     }
@@ -355,11 +356,16 @@ function krWorldStepPart(world) {
 
     if (p.diveT > 0) { return; } // movePlayer integrates the dive
 
-    // positioning
-    let ty = Math.max(CY - mouthHalf + 16, Math.min(CY + mouthHalf - 16, b.y));
-    let tx = lineX;
-    const ownThird = p.team === 0 ? b.x < CX : b.x > CX;
-    if (ownThird) tx += (b.x - lineX) * 0.06;
+    // positioning: angle play — the keeper stands on the ball↔goal-centre
+    // line so it narrows the shooting angle instead of just tracking b.y.
+    const goalX = p.team === 0 ? P.x : P.x + P.w;
+    const dgx = b.x - goalX, dgy = b.y - CY;
+    const dgl = Math.hypot(dgx, dgy) || 1;
+    const off = Math.min(CFG.KEEPER.lineOff + 16, dgl * 0.45);
+    let tx = goalX + (dgx / dgl) * off;
+    let ty = CY + (dgy / dgl) * off;
+    ty = Math.max(CY - mouthHalf - 4, Math.min(CY + mouthHalf + 4, ty));
+    tx = Math.max(P.x - 8, Math.min(P.x + P.w + 8, tx));
     // rush the carrier inside the box
     const carrier = b.owner >= 0 ? state.players[b.owner] : null;
     if (carrier && carrier.team !== p.team) {
@@ -373,24 +379,32 @@ function krWorldStepPart(world) {
     const d = Math.hypot(dx, dy);
     if (d > 3) { c.mx = dx / d; c.my = dy / d; }
 
-    // dive trigger: fast loose ball heading for this goal
+    // dive trigger: fast loose ball heading for this goal, gated by a small
+    // seeded reaction delay — a screamer can wrong-foot the keeper, and the
+    // keeper gets a second look at slower shots as the ball nears the line.
     const sp = ballSpeed();
-    if (p.diveCd <= 0 && sp > 300 && b.owner < 0) {
-      const towardGoal = (p.team === 0 && b.vx < -60) || (p.team === 1 && b.vx > 60);
-      if (towardGoal) {
+    const towardGoal = b.owner < 0 && ((p.team === 0 && b.vx < -60) || (p.team === 1 && b.vx > 60));
+    const onTarget = towardGoal && sp > 300;
+    if (onTarget) {
+      if (p.reactT < 0) p.reactT = 0.05 + rng() * 0.13; // react once per shot
+      else if (p.reactT > 0) p.reactT -= dt;
+      if (p.reactT <= 0 && p.diveCd <= 0 && sp > 220) {
         const tLine = Math.abs((lineX - b.x) / (b.vx || 0.001));
-        if (tLine < 0.55) {
+        if (tLine < 0.6) {
           const py = b.y + b.vy * tLine;
           const dyv = py - p.y;
-          if (Math.abs(dyv) < 160) {
+          if (Math.abs(dyv) < 170) {
             const ddx = lineX - p.x, ddy = py - p.y;
             const dd = Math.hypot(ddx, ddy) || 1;
             p.diveX = ddx / dd; p.diveY = ddy / dd;
             p.diveT = CFG.KEEPER.diveTime;
             p.diveCd = CFG.KEEPER.diveCd;
+            p.reactT = -1;
           }
         }
       }
+    } else if (b.owner >= 0 || sp < 160 || !towardGoal) {
+      p.reactT = -1; // shot over — re-arm for the next one
     }
   }
   let ev2 = 0;

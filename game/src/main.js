@@ -76,6 +76,15 @@
     if (res.screen === 'play' || res.screen === 'kickoff') {
       // a little grass around the ball so the frame is not sterile
       KR_FX.grassPuff(st.ball.x, st.ball.y, 0.7, 8, fxRng);
+      // if the ball is in flight, pre-fill its trail so the frame shows one
+      const sb = st.ball;
+      const ssp = Math.hypot(sb.vx, sb.vy);
+      if (sb.owner < 0 && ssp > 260) {
+        const ux = sb.vx / ssp, uy = sb.vy / ssp;
+        for (let i = 16; i >= 1; i--) {
+          KR_FX.pushTrail(sb.x - ux * i * 7.5, sb.y - uy * i * 7.5);
+        }
+      }
     }
     const view = {
       menu: res.screen === 'menu',
@@ -221,7 +230,8 @@
     handleEvents(ev, dt);
     // ball trail
     const b = st.ball;
-    if (b.owner < 0 && Math.hypot(b.vx, b.vy) > 220) KR_FX.pushTrail(b.x, b.y);
+    if (b.owner >= 0) KR_FX.clearTrail();
+    else if (Math.hypot(b.vx, b.vy) > 220) KR_FX.pushTrail(b.x, b.y);
   }
 
   function stepAttract(dt) {
@@ -231,7 +241,8 @@
     const ev = world.step(dt, ctl);
     handleEvents(ev, dt);
     const b = state.ball;
-    if (b.owner < 0 && Math.hypot(b.vx, b.vy) > 220) KR_FX.pushTrail(b.x, b.y);
+    if (b.owner >= 0) KR_FX.clearTrail();
+    else if (Math.hypot(b.vx, b.vy) > 220) KR_FX.pushTrail(b.x, b.y);
   }
 
   let last = performance.now();

@@ -56,7 +56,11 @@ const KR_FX = (function () {
 
   function pushTrail(x, y) {
     trail.push(x, y);
-    if (trail.length > 36) trail.splice(0, trail.length - 36);
+    if (trail.length > 44) trail.splice(0, trail.length - 44);
+  }
+
+  function clearTrail() {
+    trail.length = 0;
   }
 
   function addShake(amp, dur) {
@@ -120,16 +124,32 @@ const KR_FX = (function () {
 
   function drawTrail(ctx) {
     const n = trail.length / 2;
-    if (n < 2) return;
+    if (n < 3) return;
+    const r0 = KR_CFG.BALL.r;
+    // ribbon: a tapered stroke fading out behind the ball
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     for (let i = 1; i < n; i++) {
       const t = i / n;
-      ctx.globalAlpha = t * 0.35;
+      ctx.strokeStyle = 'rgba(226,246,232,' + (t * t * 0.3).toFixed(3) + ')';
+      ctx.lineWidth = 1.5 + t * r0 * 1.35;
+      ctx.beginPath();
+      ctx.moveTo(trail[(i - 1) * 2], trail[(i - 1) * 2 + 1]);
+      ctx.lineTo(trail[i * 2], trail[i * 2 + 1]);
+      ctx.stroke();
+    }
+    // ghost balls fading behind
+    for (let i = 2; i < n - 1; i += 3) {
+      const t = i / n;
+      ctx.globalAlpha = t * 0.16;
       ctx.fillStyle = '#e9f7ef';
       ctx.beginPath();
-      ctx.arc(trail[i * 2], trail[i * 2 + 1], KR_CFG.BALL.r * t * 0.8, 0, 6.2832);
+      ctx.arc(trail[i * 2], trail[i * 2 + 1], r0 * t * 0.75, 0, 6.2832);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
   }
 
   function drawFlash(ctx) {
@@ -153,6 +173,7 @@ const KR_FX = (function () {
     confettiBurst: confettiBurst,
     sparks: sparks,
     pushTrail: pushTrail,
+    clearTrail: clearTrail,
     addShake: addShake,
     addFlash: addFlash,
     shakeOffset: shakeOffset,

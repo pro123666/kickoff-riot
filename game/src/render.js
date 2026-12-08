@@ -117,16 +117,57 @@ function krCreateRenderer(canvas) {
       c.fillStyle = i % 2 === 0 ? C.stripeA : C.stripeB;
       c.fillRect(P.x + i * sw, P.y, sw + 0.5, P.h);
     }
-    // subtle mow texture
+    // ---- layered grass: diagonal mow bands, wear patches, blades, vignette
+    c.save();
+    c.beginPath();
+    c.rect(P.x, P.y, P.w, P.h);
+    c.clip();
+    // diagonal mow bands
     c.globalAlpha = 0.05;
-    for (let i = 0; i < 240; i++) {
+    c.fillStyle = '#0a3d12';
+    for (let i = -6; i < 15; i++) {
+      c.save();
+      c.translate(P.x + i * 128, P.y);
+      c.rotate(-0.42);
+      c.fillRect(0, -90, 50, P.h + 240);
+      c.restore();
+    }
+    // wear patches around penalty spots, goal mouths and the centre circle
+    c.globalAlpha = 0.09;
+    const wears = [
+      [P.x + 92, CY], [P.x + P.w - 92, CY],
+      [P.x + 24, CY], [P.x + P.w - 24, CY],
+      [CX, CY],
+    ];
+    for (let wI = 0; wI < wears.length; wI++) {
+      const wx = wears[wI][0], wy = wears[wI][1];
+      for (let i = 0; i < 4; i++) {
+        const ox = (rng() - 0.5) * 92, oy = (rng() - 0.5) * 92;
+        const pr = 15 + rng() * 26;
+        c.fillStyle = rng() < 0.5 ? '#2b7a35' : '#5cb261';
+        c.beginPath();
+        c.ellipse(wx + ox, wy + oy, pr, pr * (0.5 + rng() * 0.4), rng() * 3.1, 0, 6.2832);
+        c.fill();
+      }
+    }
+    // grass blades: short vertical ticks
+    c.globalAlpha = 0.05;
+    for (let i = 0; i < 420; i++) {
       const x = P.x + rng() * P.w;
       const y = P.y + rng() * P.h;
-      c.fillStyle = rng() < 0.5 ? '#ffffff' : '#000000';
-      c.fillRect(x, y, 1.4, 1.4);
+      c.fillStyle = rng() < 0.55 ? '#d3f9d8' : '#0b3d12';
+      c.fillRect(x, y, 1.1, 2.4 + rng() * 2.2);
     }
     c.globalAlpha = 1;
-
+    c.restore();
+    // pitch edge shading: flat concentric strokes (gradient dithering would
+    // blow up the PNG size past the 256 KiB screenshot cap)
+    for (let i = 0; i < 3; i++) {
+      const inset = 3 + i * 7;
+      c.strokeStyle = 'rgba(0,0,0,' + (0.055 - i * 0.015).toFixed(3) + ')';
+      c.lineWidth = 7;
+      c.strokeRect(P.x + inset, P.y + inset, P.w - inset * 2, P.h - inset * 2);
+    }
     // lines
     c.strokeStyle = C.line;
     c.lineWidth = 2.4;
@@ -316,6 +357,25 @@ function krRenderPart2(api) {
           ctx.moveTo(p.x - nx * 16 - ny * i * 7, p.y - ny * 16 + nx * i * 7);
           ctx.lineTo(p.x - nx * 34 - ny * i * 7, p.y - ny * 34 + nx * i * 7);
           ctx.stroke();
+        }
+      }
+      // running feet: two alternating steps under the body. The phase comes
+      // from the frame clock plus a per-player offset, so shot-mode frames
+      // (fixed t) stay exact while live play reads as a stride.
+      if (sp > 34) {
+        const ph = t * (5.5 + sp * 0.02) + p.num * 1.93;
+        const nx = p.vx / sp, ny = p.vy / sp;
+        const pxn = -ny, pyn = nx;
+        const stride = Math.min(7, 3 + sp * 0.011);
+        const fa = Math.atan2(p.fy, p.fx);
+        ctx.fillStyle = 'rgba(8,12,8,0.5)';
+        for (let s = -1; s <= 1; s += 2) {
+          const sw = Math.sin(ph + (s > 0 ? 0 : Math.PI));
+          const fxp = p.x - nx * stride * sw * 0.6 + pxn * 5.5 * s;
+          const fyp = p.y - ny * stride * sw * 0.6 + pyn * 5.5 * s;
+          ctx.beginPath();
+          ctx.ellipse(fxp, fyp, 3.4, 2.2, fa, 0, 6.2832);
+          ctx.fill();
         }
       }
       // body
